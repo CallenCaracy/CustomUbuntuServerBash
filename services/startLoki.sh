@@ -3,14 +3,7 @@
 programDIR="$(cd "$(dirname "$0")/.." && pwd)"
 source "$programDIR/helpers/colors.sh"
 source "$programDIR/helpers/string.sh"
-
-OPTIONS=(
-        "Start"
-        "Status"
-        "Stop"
-        "Enable"
-        "Disable"
-)
+source "$programDIR/helpers/structures.sh"
 
 exitNumber=$(( ${#OPTIONS[@]} + 1 ))
 

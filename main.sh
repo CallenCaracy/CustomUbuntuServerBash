@@ -4,6 +4,8 @@ programDIR=$"$(cd "$(dirname "$0")" && pwd)"
 source "$programDIR/helpers/colors.sh"
 source "$programDIR/helpers/string.sh"
 user=$(whoami)
+activeCount=0
+inactiveCount=0
 
 SERVICES=(
         "Grafana"
@@ -20,7 +22,8 @@ SERVICES=(
         "SSH"
 )
 
-exitNumber=$(( ${#SERVICES[@]} + 1 ))
+exitNumber=$(( ${#SERVICES[@]} + 2 ))
+dashboardNumber=$(( ${#SERVICES[@]} + 1 ))
 
 declare -A SYSTEM_MAP
 SYSTEM_MAP=(
@@ -42,18 +45,25 @@ string::asciiArtPrint
 string::header "$CYAN" "Hello master $user, how may I serve you?"
 
 until [[ "$choice" == "$exitNumber" ]]; do
+        activeCount=0
+        inactiveCount=0
+
         for i in "${!SERVICES[@]}"; do
                 name="${SERVICES[$i]}"
                 sys_service="${SYSTEM_MAP[$name]}"
 
                 if systemctl is-active --quiet "$sys_service" 2>/dev/null; then
                         statusTag="${GREEN}[RUNNING]${RESET}"
+                        (( activeCount++ ))
                 else
                         statusTag="${RED}[STOPPED]${RESET}"
+                        (( inactiveCount++ ))
                 fi
 
                 string::serviceStatus "${CYAN}" "$(( i + 1 ))" "${name}" "${statusTag}"
         done
+
+        string::serviceStatus "${CYAN}" "$dashboardNumber" "Live Analytics" ""
         string::serviceStatus "${CYAN}" "$exitNumber" "Exit" ""
 
         read -p "What is your will to happen: " choice
@@ -61,7 +71,15 @@ until [[ "$choice" == "$exitNumber" ]]; do
         case $choice in
                 1) bash "$programDIR/services/startGrafana.sh" ;;
                 2) bash "$programDIR/services/startLoki.sh" ;;
-                $exitNumber) string::header "${YELLOW}" "\nTerminating program..."; sleep 1 ;;
+                "$dashboardNumber")
+                        cpuPercent=$(string::getCpuUsage)
+                        ramPercent=$(string::getRamUsage)
+                        diskPercent=$(string::getDiskUsage)
+                        string::dashboard "$activeCount" "$inactiveCount" "$cpuPercent" "$ramPercent" "$diskPercent"
+                        read -n1 -s -r -p "Press any key to return..."
+                        echo
+                        ;;
+                "$exitNumber") string::header "${YELLOW}" "\nTerminating program..."; sleep 1 ;;
                 *) string::print "${YELLOW}" "Invalid choice.\n"; sleep 1 ;;
         esac
 done
